@@ -164,35 +164,44 @@
   });
 
   function copyTag(){
+    // Sync copy first so a following Android intent navigation can't cancel the async Clipboard API.
+    var syncOk = false;
+    try { syncOk = legacyCopy(); } catch (err) {}
     if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(TAG).then(function(){ done(true); }, function(){ done(legacyCopy()); });
+      navigator.clipboard.writeText(TAG).then(function(){ done(true); }, function(){ done(syncOk); });
+      if (syncOk) done(true);
     } else {
-      done(legacyCopy());
+      done(syncOk);
     }
   }
 
-  // Open the Instagram app. Android uses an Intent URL (Chrome ignores instagram://).
-  // iOS uses instagram:// and falls back to the website only if the page is still
-  // visible after 1.5s (so we don't bounce people to the site after the app opens).
-  // We use instagram://app rather than ://camera or ://library — those schemes are
-  // flaky across Instagram versions and often fail, which is what sent people to
-  // the website before.
   function isAndroid(){ return /Android/i.test(navigator.userAgent); }
-  function openApp(e, schemePath, webUrl){
+
+  // Android (Chrome and Custom Tabs, e.g. Pixel camera / Google Lens):
+  // Do not use window.location or S.browser_fallback_url. Chrome only launches
+  // apps from a real user-gesture <a href> click; a JS redirect is treated as
+  // having no gesture, and then S.browser_fallback_url dumps people on instagram.com
+  // in the Custom Tab — which is what happened on Daniel's Pixel. A verified
+  // https App Link with package=com.instagram.android tells Android to hand the
+  // tap to the Instagram app. iOS is unchanged (instagram:// + 1.5s web fallback).
+  var IG_WEB = "https://www.instagram.com/";
+  var FEED_WEB = "https://www.instagram.com/explore/tags/theblockjaxchristmas/";
+  var IG_INTENT = "intent://www.instagram.com/#Intent;scheme=https;package=com.instagram.android;end";
+  var FEED_INTENT = "intent://www.instagram.com/explore/tags/theblockjaxchristmas/#Intent;scheme=https;package=com.instagram.android;end";
+
+  if (isAndroid()) {
+    document.getElementById("igBtn").setAttribute("href", IG_INTENT);
+    document.getElementById("feedBtn").setAttribute("href", FEED_INTENT);
+  }
+
+  function openAppIOS(e, schemePath, webUrl){
     if (e) e.preventDefault();
-    var appUrl = "instagram://" + schemePath;
-    if (isAndroid()) {
-      window.location.href = "intent://" + schemePath +
-        "#Intent;scheme=instagram;package=com.instagram.android;S.browser_fallback_url=" +
-        encodeURIComponent(webUrl) + ";end";
-      return;
-    }
     var left = false;
     var onHide = function(){ if (document.hidden || document.visibilityState === "hidden") left = true; };
     var onLeave = function(){ left = true; };
     document.addEventListener("visibilitychange", onHide);
     window.addEventListener("pagehide", onLeave);
-    window.location.href = appUrl;
+    window.location.href = "instagram://" + schemePath;
     setTimeout(function(){
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("pagehide", onLeave);
@@ -201,12 +210,14 @@
   }
 
   document.getElementById("igBtn").addEventListener("click", function(e){
-    // Copy in the same tap (don't await — iOS may drop the user-gesture and block instagram://).
+    // Copy in the same tap; don't await (keeps the user gesture).
     copyTag();
-    openApp(e, "app", "https://www.instagram.com/");
+    if (isAndroid()) return; // let the intent href navigate natively
+    openAppIOS(e, "app", IG_WEB);
   });
   document.getElementById("feedBtn").addEventListener("click", function(e){
-    openApp(e, "tag?name=theblockjaxchristmas", "https://www.instagram.com/explore/tags/theblockjaxchristmas/");
+    if (isAndroid()) return;
+    openAppIOS(e, "tag?name=theblockjaxchristmas", FEED_WEB);
   });
 })();
 </script>
