@@ -52,7 +52,9 @@
   }
   .kicker::before,.kicker::after{content:"";flex:1;max-width:60px;height:2px;background:var(--gold)}
   h1{font-weight:600;font-size:clamp(30px,8.6vw,40px);line-height:1.05;color:var(--cream)}
-  .sub{font-style:italic;color:var(--gold-soft);font-size:clamp(19px,5.2vw,23px);margin:8px 0 22px;line-height:1.2}
+  .sub{font-style:italic;color:var(--gold-soft);font-size:clamp(19px,5.2vw,23px);margin:8px 0 16px;line-height:1.2}
+  .prize{font-weight:600;font-size:clamp(20px,5.5vw,25px);color:var(--cream);line-height:1.25;margin:0 0 8px}
+  .legal{font-size:13px;line-height:1.45;color:rgba(244,236,217,.78);margin:0 0 20px}
   .card{
     background:var(--cream);color:var(--navy);
     border:3px solid var(--gold);border-radius:16px;
@@ -100,6 +102,8 @@
     <div class="kicker">THE BLOCK CHRISTMAS</div>
     <h1>Strike a pose at The&nbsp;Block!</h1>
     <p class="sub">Share your holiday photo with our hashtag</p>
+    <p class="prize">Every Monday we pick our favorite photo, and the winner gets a $50 Block gift card!</p>
+    <p class="legal">Post publicly with #theblockjaxchristmas and tag @theblockjax to enter. No purchase necessary. Winner announced on Instagram.</p>
 
     <section class="card" aria-label="Copy our hashtag">
       <div class="step">STEP 1 · COPY</div>
@@ -177,21 +181,26 @@
 
   function isAndroid(){ return /Android/i.test(navigator.userAgent); }
 
-  // Android (Chrome and Custom Tabs, e.g. Pixel camera / Google Lens):
-  // Do not use window.location or S.browser_fallback_url. Chrome only launches
-  // apps from a real user-gesture <a href> click; a JS redirect is treated as
-  // having no gesture, and then S.browser_fallback_url dumps people on instagram.com
-  // in the Custom Tab — which is what happened on Daniel's Pixel. A verified
-  // https App Link with package=com.instagram.android tells Android to hand the
-  // tap to the Instagram app. iOS is unchanged (instagram:// + 1.5s web fallback).
+  // Android (Chrome Custom Tabs / Pixel camera / Google Lens):
+  // https App Links often stay in the tab, which is why the last version still
+  // opened instagram.com in the browser. Use a real <a href> with the instagram
+  // scheme and package, and never auto-redirect to instagram.com. If the app
+  // does not open, show a message telling the guest to open Instagram themselves.
+  // iOS is unchanged (instagram:// + 1.5s web fallback).
   var IG_WEB = "https://www.instagram.com/";
   var FEED_WEB = "https://www.instagram.com/explore/tags/theblockjaxchristmas/";
-  var IG_INTENT = "intent://www.instagram.com/#Intent;scheme=https;package=com.instagram.android;end";
-  var FEED_INTENT = "intent://www.instagram.com/explore/tags/theblockjaxchristmas/#Intent;scheme=https;package=com.instagram.android;end";
+  var IG_INTENT = "intent://camera#Intent;scheme=instagram;package=com.instagram.android;end";
+  var FEED_INTENT = "intent://tag?name=theblockjaxchristmas#Intent;scheme=instagram;package=com.instagram.android;end";
+  var ANDROID_HINT = "Hashtag copied! Now open the Instagram app and paste it in your caption.";
 
   if (isAndroid()) {
     document.getElementById("igBtn").setAttribute("href", IG_INTENT);
     document.getElementById("feedBtn").setAttribute("href", FEED_INTENT);
+  }
+
+  function showAndroidHint(){
+    status.textContent = ANDROID_HINT;
+    status.classList.remove("show"); void status.offsetWidth; status.classList.add("show");
   }
 
   function openAppIOS(e, schemePath, webUrl){
@@ -212,7 +221,14 @@
   document.getElementById("igBtn").addEventListener("click", function(e){
     // Copy in the same tap; don't await (keeps the user gesture).
     copyTag();
-    if (isAndroid()) return; // let the intent href navigate natively
+    if (isAndroid()) {
+      // Let the instagram-scheme intent href navigate natively. Never send
+      // Android to instagram.com. If we're still here, the app didn't open.
+      setTimeout(function(){
+        if (!document.hidden) showAndroidHint();
+      }, 1500);
+      return;
+    }
     openAppIOS(e, "app", IG_WEB);
   });
   document.getElementById("feedBtn").addEventListener("click", function(e){
