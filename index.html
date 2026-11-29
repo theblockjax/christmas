@@ -182,15 +182,16 @@
   function isAndroid(){ return /Android/i.test(navigator.userAgent); }
 
   // Android (Chrome Custom Tabs / Pixel camera / Google Lens):
-  // https App Links often stay in the tab, which is why the last version still
-  // opened instagram.com in the browser. Use a real <a href> with the instagram
-  // scheme and package, and never auto-redirect to instagram.com. If the app
-  // does not open, show a message telling the guest to open Instagram themselves.
+  // intent://camera and instagram:// schemes did not match an Instagram
+  // activity on Daniel's Pixel, so Android sent him to the Play Store.
+  // Launch the app with MAIN/LAUNCHER on the Instagram package instead
+  // (real <a href>, no fallback URL, never instagram.com or the Play Store).
+  // If the app does not open, show a message to open Instagram by hand.
   // iOS is unchanged (instagram:// + 1.5s web fallback).
   var IG_WEB = "https://www.instagram.com/";
   var FEED_WEB = "https://www.instagram.com/explore/tags/theblockjaxchristmas/";
-  var IG_INTENT = "intent://camera#Intent;scheme=instagram;package=com.instagram.android;end";
-  var FEED_INTENT = "intent://tag?name=theblockjaxchristmas#Intent;scheme=instagram;package=com.instagram.android;end";
+  var IG_INTENT = "intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.instagram.android;end";
+  var FEED_INTENT = IG_INTENT;
   var ANDROID_HINT = "Hashtag copied! Now open the Instagram app and paste it in your caption.";
 
   if (isAndroid()) {
