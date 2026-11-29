@@ -78,6 +78,12 @@
   .btn-ig{background:var(--forest);color:var(--cream);margin-top:12px;border:2px solid var(--gold)}
   .status{min-height:24px;margin-top:10px;font-size:18px;font-weight:600;color:var(--forest)}
   .status.show{animation:pop .3s ease}
+  .hint{
+    display:none;margin-top:14px;padding:14px 14px 15px;border-radius:12px;
+    background:var(--forest);color:var(--cream);border:2px solid var(--gold);
+    font-size:clamp(18px,5vw,21px);font-weight:600;line-height:1.3;
+  }
+  .hint.show{display:block;animation:pop .3s ease}
   @keyframes pop{from{transform:scale(.9);opacity:0}to{transform:scale(1);opacity:1}}
   .divider{height:1px;background:rgba(17,33,50,.22);margin:16px 0 12px}
   .tagus{font-size:19px;line-height:1.35}
@@ -112,8 +118,9 @@
       <div class="status" id="status" role="status" aria-live="polite"></div>
       <div class="step" style="margin-top:6px">STEP 2 · POST</div>
       <a class="btn btn-ig" id="igBtn" href="https://www.instagram.com/">Open Instagram</a>
+      <p class="hint" id="androidHint" role="status" aria-live="polite"></p>
       <div class="divider"></div>
-      <p class="tagus">Paste it in your caption and tag us<br><a href="https://www.instagram.com/theblockjax/">@theblockjax</a> 🎄</p>
+      <p class="tagus">Paste it in your caption and tag us<br><a id="profileLink" href="https://www.instagram.com/theblockjax/">@theblockjax</a> 🎄</p>
     </section>
 
     <div class="links">
@@ -181,27 +188,38 @@
 
   function isAndroid(){ return /Android/i.test(navigator.userAgent); }
 
-  // Android (Chrome Custom Tabs / Pixel camera / Google Lens):
-  // intent://camera and instagram:// schemes did not match an Instagram
-  // activity on Daniel's Pixel, so Android sent him to the Play Store.
-  // Launch the app with MAIN/LAUNCHER on the Instagram package instead
-  // (real <a href>, no fallback URL, never instagram.com or the Play Store).
-  // If the app does not open, show a message to open Instagram by hand.
-  // iOS is unchanged (instagram:// + 1.5s web fallback).
+  // Android: Pixel camera / Google Lens Custom Tabs block intent: launches
+  // (even MAIN/LAUNCHER) and send people to the Play Store, even when
+  // Instagram is installed. Do not use intent: or instagram.com links.
+  // Copy the hashtag and show on-page guidance instead. iOS is unchanged.
   var IG_WEB = "https://www.instagram.com/";
   var FEED_WEB = "https://www.instagram.com/explore/tags/theblockjaxchristmas/";
-  var IG_INTENT = "intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.instagram.android;end";
-  var FEED_INTENT = IG_INTENT;
   var ANDROID_HINT = "Hashtag copied! Now open the Instagram app and paste it in your caption.";
+  var FEED_HINT = "Open the Instagram app and search #theblockjaxchristmas";
+
+  var igBtn = document.getElementById("igBtn");
+  var feedBtn = document.getElementById("feedBtn");
+  var hint = document.getElementById("androidHint");
 
   if (isAndroid()) {
-    document.getElementById("igBtn").setAttribute("href", IG_INTENT);
-    document.getElementById("feedBtn").setAttribute("href", FEED_INTENT);
+    igBtn.removeAttribute("href");
+    igBtn.setAttribute("role", "button");
+    igBtn.textContent = "Copy hashtag";
+    feedBtn.removeAttribute("href");
+    feedBtn.removeAttribute("target");
+    feedBtn.setAttribute("role", "note");
+    feedBtn.innerHTML = "✨ See everyone's photos<small>" + FEED_HINT + "</small>";
+    var profile = document.getElementById("profileLink");
+    if (profile) {
+      var name = document.createElement("span");
+      name.textContent = profile.textContent;
+      profile.parentNode.replaceChild(name, profile);
+    }
   }
 
-  function showAndroidHint(){
-    status.textContent = ANDROID_HINT;
-    status.classList.remove("show"); void status.offsetWidth; status.classList.add("show");
+  function showAndroidHint(msg){
+    hint.textContent = msg;
+    hint.classList.remove("show"); void hint.offsetWidth; hint.classList.add("show");
   }
 
   function openAppIOS(e, schemePath, webUrl){
@@ -219,21 +237,21 @@
     }, 1500);
   }
 
-  document.getElementById("igBtn").addEventListener("click", function(e){
-    // Copy in the same tap; don't await (keeps the user gesture).
-    copyTag();
+  igBtn.addEventListener("click", function(e){
     if (isAndroid()) {
-      // Let the instagram-scheme intent href navigate natively. Never send
-      // Android to instagram.com. If we're still here, the app didn't open.
-      setTimeout(function(){
-        if (!document.hidden) showAndroidHint();
-      }, 1500);
+      e.preventDefault();
+      copyTag();
+      showAndroidHint(ANDROID_HINT);
       return;
     }
+    copyTag();
     openAppIOS(e, "app", IG_WEB);
   });
-  document.getElementById("feedBtn").addEventListener("click", function(e){
-    if (isAndroid()) return;
+  feedBtn.addEventListener("click", function(e){
+    if (isAndroid()) {
+      e.preventDefault();
+      return;
+    }
     openAppIOS(e, "tag?name=theblockjaxchristmas", FEED_WEB);
   });
 })();
